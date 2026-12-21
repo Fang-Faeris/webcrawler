@@ -35,18 +35,21 @@ class AsyncCrawler:
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         await self.session.close()
 
-    async def add_page_visit(self, normalized_url):
-        if self.should_stop:
-            return False
-        if len(self.visited) == self.max_pages:
-            self.should_stop = True
-            print("Reached maximum number of pages to crawl.")
-            return False
+    async def add_page_visit(self, normalized_url: str) -> bool:
         async with self.lock:
-            if normalized_url not in self.visited:
-                self.visited.add(normalized_url)
-                return True
-            return False
+            if self.should_stop:
+                return False
+
+            if normalized_url in self.visited:
+                return False
+
+            if len(self.visited) >= self.max_pages:
+                self.should_stop = True
+                print("Reached maximum number of pages to crawl.")
+                return False
+
+            self.visited.add(normalized_url)
+            return True
 
     async def get_html(self, url: str) -> str:
         if self.session is None:

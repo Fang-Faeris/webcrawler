@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 from crawl import (
+    AsyncCrawler,
     extract_page_data,
     get_first_paragraph_from_html,
     get_heading_from_html,
@@ -356,6 +357,48 @@ class TestCrawl(unittest.TestCase):
             asyncio.run(main())
 
         self.assertEqual(cm.exception.code, 1)
+
+class TestAsyncCrawler(unittest.IsolatedAsyncioTestCase):
+    async def test_add_new_page_visit(self):
+        crawler = AsyncCrawler("https://example.com")
+
+        result = await crawler.add_page_visit("example.com/page1")
+
+        self.assertTrue(result)
+        self.assertIn("example.com/page1", crawler.visited)
+
+    async def test_duplicate_page_visit(self):
+        crawler = AsyncCrawler("https://example.com")
+
+        first = await crawler.add_page_visit("example.com/page1")
+        second = await crawler.add_page_visit("example.com/page1")
+
+        self.assertTrue(first)
+        self.assertFalse(second)
+        self.assertEqual(len(crawler.visited), 1)
+
+    async def test_maximum_page_limit(self):
+        crawler = AsyncCrawler("https://example.com", max_pages=2)
+
+        await crawler.add_page_visit("example.com/page1")
+        await crawler.add_page_visit("example.com/page2")
+        result = await crawler.add_page_visit("example.com/page3")
+
+        self.assertFalse(result)
+        self.assertTrue(crawler.should_stop)
+        self.assertEqual(len(crawler.visited), 2)
+
+    async def test_concurrent_page_limit(self):
+        crawler = AsyncCrawler("https://example.com", max_pages=2)
+
+        results = await asyncio.gather(
+            crawler.add_page_visit("example.com/page1"),
+            crawler.add_page_visit("example.com/page2"),
+            crawler.add_page_visit("example.com/page3"),
+        )
+
+        self.assertEqual(sum(results), 2)
+        self.assertEqual(len(crawler.visited), 2)
 
 
 if __name__ == "__main__":
