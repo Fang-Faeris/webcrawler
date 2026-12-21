@@ -60,6 +60,7 @@ class AsyncCrawler:
     async def get_html(self, url: str) -> str | None:
         if self.session is None:
             return None
+
         try:
             async with self.session.get(
                 url, headers={"User-Agent": "BootCrawler/1.0"}
@@ -69,13 +70,16 @@ class AsyncCrawler:
                     return None
 
                 content_type = response.headers.get("content-type", "")
+
                 if "text/html" not in content_type:
                     print(
-                        f"Error: Non-HTML content-type '{content_type}' while fetching {url}"
+                        f"Error: Non-HTML content-type "
+                        f"'{content_type}' while fetching {url}"
                     )
                     return None
 
                 return await response.text()
+
         except Exception as e:
             print(f"Error: Network error while fetching {url}: {e}")
             return None
@@ -83,29 +87,36 @@ class AsyncCrawler:
     async def crawl_page(self, current_url: str) -> None:
         if self.should_stop:
             return
+
         current_url_obj = urlsplit(current_url)
+
         if current_url_obj.hostname != self.base_domain:
             return
 
         normalized_url = normalize_url(current_url)
 
         is_new = await self.add_page_visit(normalized_url)
+
         if not is_new:
             return
 
         print(f"crawling {current_url}")
+
         async with self.semaphore:
             html = await self.get_html(current_url)
+
             if html is None:
                 return
 
             page_info = extract_page_data(html, current_url)
+
             async with self.lock:
                 self.page_data[normalized_url] = page_info
 
             next_urls = page_info["outgoing_links"]
 
         tasks = []
+
         for next_url in next_urls:
             task = asyncio.create_task(self.crawl_page(next_url))
             self.all_tasks.add(task)
@@ -127,7 +138,9 @@ async def crawl_site_async(
     max_concurrency: int = 1,
     max_pages: int = 10,
 ) -> dict[str, PageData]:
-    async with AsyncCrawler(base_url, max_concurrency, max_pages) as crawler:
+    async with AsyncCrawler(
+        base_url, max_concurrency, max_pages
+    ) as crawler:
         return await crawler.crawl()
 
 
@@ -141,6 +154,7 @@ def normalize_url(url: str) -> str:
 def get_heading_from_html(html: str) -> str:
     soup = BeautifulSoup(html, "html.parser")
     h_tag = soup.find("h1") or soup.find("h2")
+
     return h_tag.get_text(strip=True) if isinstance(h_tag, Tag) else ""
 
 
@@ -148,6 +162,7 @@ def get_first_paragraph_from_html(html: str) -> str:
     soup = BeautifulSoup(html, "html.parser")
 
     main_section = soup.find("main")
+
     if isinstance(main_section, Tag):
         first_p = main_section.find("p")
     else:
@@ -156,42 +171,37 @@ def get_first_paragraph_from_html(html: str) -> str:
     return first_p.get_text(strip=True) if isinstance(first_p, Tag) else ""
 
 
-def get_urls_from_html(html: str, base_url: str) -> list[str]:
+def get_element_urls(
+    html: str,
+    base_url: str,
+    tag_name: str,
+    attribute: str,
+) -> list[str]:
     urls = []
     soup = BeautifulSoup(html, "html.parser")
-    anchors = soup.find_all("a")
 
-    for anchor in anchors:
-        if not isinstance(anchor, Tag):
+    for element in soup.find_all(tag_name):
+        if not isinstance(element, Tag):
             continue
-        href = anchor.get("href")
-        if isinstance(href, str) and href:
+
+        value = element.get(attribute)
+
+        if isinstance(value, str) and value:
             try:
-                absolute_url = urljoin(base_url, href)
+                absolute_url = urljoin(base_url, value)
                 urls.append(absolute_url)
-            except Exception as e:
-                print(f"{str(e)}: {href}")
+            except ValueError as e:
+                print(f"{e}: {value}")
 
     return urls
 
 
+def get_urls_from_html(html: str, base_url: str) -> list[str]:
+    return get_element_urls(html, base_url, "a", "href")
+
+
 def get_images_from_html(html: str, base_url: str) -> list[str]:
-    image_urls = []
-    soup = BeautifulSoup(html, "html.parser")
-    images = soup.find_all("img")
-
-    for img in images:
-        if not isinstance(img, Tag):
-            continue
-        src = img.get("src")
-        if isinstance(src, str) and src:
-            try:
-                absolute_url = urljoin(base_url, src)
-                image_urls.append(absolute_url)
-            except Exception as e:
-                print(f"{str(e)}: {src}")
-
-    return image_urls
+    return get_element_urls(html, base_url, "img", "src")
 
 
 def extract_page_data(html: str, page_url: str) -> PageData:
