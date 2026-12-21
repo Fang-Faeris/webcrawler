@@ -28,15 +28,12 @@ class AsyncCrawler:
         self.should_stop = False
         self.all_tasks = set()
 
-
     async def __aenter__(self):
         self.session = aiohttp.ClientSession()
         return self
 
-    
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         await self.session.close()
-
 
     async def add_page_visit(self, normalized_url):
         if self.should_stop:
@@ -51,21 +48,24 @@ class AsyncCrawler:
                 return True
             return False
 
-
     async def get_html(self, url: str) -> str:
         if self.session is None:
             return None
         try:
-            async with self.session.get(url, headers={"User-Agent": "BootCrawler/1.0"}) as response:
+            async with self.session.get(
+                url, headers={"User-Agent": "BootCrawler/1.0"}
+            ) as response:
                 if response.status > 399:
                     print(f"Error: HTTP {response.status} while fetching {url}")
                     return None
-                
+
                 content_type = response.headers.get("content-type", "")
                 if "text/html" not in content_type:
-                    print(f"Error: Non-HTML content-type '{content_type}' while fetching {url}")
+                    print(
+                        f"Error: Non-HTML content-type '{content_type}' while fetching {url}"
+                    )
                     return None
-                
+
                 return await response.text()
         except Exception as e:
             print(f"Error: Network error while fetching {url}: {e}")
@@ -77,7 +77,7 @@ class AsyncCrawler:
         current_url_obj = urlsplit(current_url)
         if current_url_obj.hostname != self.base_domain:
             return
-        
+
         normalized_url = normalize_url(current_url)
 
         is_new = await self.add_page_visit(normalized_url)
@@ -102,20 +102,20 @@ class AsyncCrawler:
             self.all_tasks.add(task)
             tasks.append(task)
 
-
         try:
             await asyncio.gather(*tasks)
         finally:
             for task in tasks:
                 self.all_tasks.discard(task)
 
-
     async def crawl(self):
         await self.crawl_page(self.base_url)
         return self.page_data
 
 
-async def crawl_site_async(base_url: str, max_concurrency=1, max_pages=10) -> dict[str, PageData]:
+async def crawl_site_async(
+    base_url: str, max_concurrency=1, max_pages=10
+) -> dict[str, PageData]:
     async with AsyncCrawler(base_url, max_concurrency, max_pages) as crawler:
         return await crawler.crawl()
 
