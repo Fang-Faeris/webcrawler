@@ -15,25 +15,31 @@ class PageData(TypedDict):
 
 
 class AsyncCrawler:
-    def __init__(self, base_url, max_concurrency=1, max_pages=10):
+    def __init__(
+        self,
+        base_url: str,
+        max_concurrency: int = 1,
+        max_pages: int = 10,
+    ) -> None:
         self.base_url = base_url
         self.base_domain = urlsplit(base_url).hostname
-        self.page_data = {}
-        self.visited = set()
+        self.page_data: dict[str, PageData] = {}
+        self.visited: set[str] = set()
         self.lock = asyncio.Lock()
         self.max_concurrency = max_concurrency
         self.semaphore = asyncio.Semaphore(max_concurrency)
-        self.session = None
+        self.session: aiohttp.ClientSession | None = None
         self.max_pages = max_pages
         self.should_stop = False
-        self.all_tasks = set()
+        self.all_tasks: set[asyncio.Task[None]] = set()
 
     async def __aenter__(self):
         self.session = aiohttp.ClientSession()
         return self
 
-    async def __aexit__(self, exc_type, exc_val, exc_tb):
-        await self.session.close()
+    async def __aexit__(self, exc_type, exc_val, exc_tb) -> None:
+        if self.session is not None:
+            await self.session.close()
 
     async def add_page_visit(self, normalized_url: str) -> bool:
         async with self.lock:
@@ -51,7 +57,7 @@ class AsyncCrawler:
             self.visited.add(normalized_url)
             return True
 
-    async def get_html(self, url: str) -> str:
+    async def get_html(self, url: str) -> str | None:
         if self.session is None:
             return None
         try:
@@ -74,9 +80,9 @@ class AsyncCrawler:
             print(f"Error: Network error while fetching {url}: {e}")
             return None
 
-    async def crawl_page(self, current_url: str):
+    async def crawl_page(self, current_url: str) -> None:
         if self.should_stop:
-            return True
+            return
         current_url_obj = urlsplit(current_url)
         if current_url_obj.hostname != self.base_domain:
             return
@@ -111,13 +117,15 @@ class AsyncCrawler:
             for task in tasks:
                 self.all_tasks.discard(task)
 
-    async def crawl(self):
+    async def crawl(self) -> dict[str, PageData]:
         await self.crawl_page(self.base_url)
         return self.page_data
 
 
 async def crawl_site_async(
-    base_url: str, max_concurrency=1, max_pages=10
+    base_url: str,
+    max_concurrency: int = 1,
+    max_pages: int = 10,
 ) -> dict[str, PageData]:
     async with AsyncCrawler(base_url, max_concurrency, max_pages) as crawler:
         return await crawler.crawl()
