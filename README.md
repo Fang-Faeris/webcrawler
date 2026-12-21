@@ -7,10 +7,10 @@ Built as a guided project in the [Boot.dev](https://www.boot.dev) Data Analyst l
 ## Features
 
 - Concurrent HTTP requests using `asyncio` and `aiohttp`
-- Configurable maximum concurrency and page count
-- Recursive link discovery restricted to the starting hostname
-- URL normalization and duplicate page detection
-- HTML parsing and data extraction with Beautiful Soup
+- Configurable maximum concurrency and page count, with positive-integer argument validation
+- Recursive link discovery filtered by the starting hostname
+- URL normalization, duplicate page detection, and lock-protected page-visit limits
+- HTML parsing and reusable link and image URL extraction with Beautiful Soup
 - Handling of HTTP errors, network errors, and non-HTML responses
 - Structured JSON export, sorted by page URL
 
@@ -43,8 +43,8 @@ uv run main.py <base_url> <max_concurrency> <max_pages>
 | Argument | Description |
 |---|---|
 | `base_url` | Starting website URL |
-| `max_concurrency` | Maximum number of concurrent requests |
-| `max_pages` | Maximum number of unique page URLs to visit |
+| `max_concurrency` | Maximum number of concurrent requests (positive integer) |
+| `max_pages` | Maximum number of unique page URLs to visit (positive integer) |
 
 For example, crawl up to 20 pages of a web scraping practice site with a concurrency limit of 2:
 
@@ -102,6 +102,7 @@ webcrawler/
 ├── report.json        # Sample crawl output
 ├── pyproject.toml     # Project metadata and dependencies
 ├── uv.lock            # Dependency lockfile
+├── .gitignore         # Excluded generated and local files
 └── README.md
 ```
 
@@ -111,12 +112,19 @@ webcrawler/
 uv run python -m unittest test_crawl
 ```
 
-The test suite includes 31 test cases covering URL normalization, HTML extraction, and command-line arguments. The three command-line argument tests still need to be updated for the current asynchronous entry point and required arguments.
+The test suite includes 37 unit tests covering:
+
+- URL normalization and HTML data extraction
+- Command-line argument validation and exit codes
+- Successful asynchronous CLI execution using mocked crawler and report functions
+- Duplicate page detection, page limits, and concurrent page registration
+
+The tests run without making live HTTP requests.
 
 ## Limitations
 
 - This crawler processes server-returned HTML; it does not execute JavaScript.
-- URL normalization currently does not distinguish query-string variations.
+- URL normalization currently lowercases paths and does not distinguish query-string variations.
 - The crawler does not automatically enforce robots.txt rules; only crawl sites where you have permission, respect site policies, and use modest concurrency.
 
 ## Project Origin
