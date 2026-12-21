@@ -1,8 +1,15 @@
+import asyncio
 import unittest
-import sys
-from crawl import *
+from unittest.mock import AsyncMock, patch
 
-# from crawl import extract_page_data, get_images_from_html,  normalize_url, get_heading_from_html, get_first_paragraph_from_html, get_urls_from_html
+from crawl import (
+    extract_page_data,
+    get_first_paragraph_from_html,
+    get_heading_from_html,
+    get_images_from_html,
+    get_urls_from_html,
+    normalize_url,
+)
 from main import main
 
 
@@ -45,13 +52,14 @@ class TestCrawl(unittest.TestCase):
 
     def test_get_heading_from_html_multiple_headings(self):
         input_body = (
-            "<html><body><h1>First Heading</h1><h2>Second Heading</h2></body></html>"
+            "<html><body><h1>First Heading</h1>"
+            "<h2>Second Heading</h2></body></html>"
         )
         actual = get_heading_from_html(input_body)
         expected = "First Heading"
         self.assertEqual(actual, expected)
 
-    def test_get_secod_heading_from_html(self):
+    def test_get_second_heading_from_html(self):
         input_body = "<html><body><h2>Second Heading</h2></body></html>"
         actual = get_heading_from_html(input_body)
         expected = "Second Heading"
@@ -91,7 +99,10 @@ class TestCrawl(unittest.TestCase):
 
     def test_get_urls_from_html_absolute(self):
         input_url = "https://crawler-test.com"
-        input_body = '<html><body><a href="https://crawler-test.com"><span>Boot.dev</span></a></body></html>'
+        input_body = (
+            '<html><body><a href="https://crawler-test.com">'
+            "<span>Boot.dev</span></a></body></html>"
+        )
         actual = get_urls_from_html(input_body, input_url)
         expected = ["https://crawler-test.com"]
         self.assertEqual(actual, expected)
@@ -99,7 +110,8 @@ class TestCrawl(unittest.TestCase):
     def test_get_urls_from_html_relative(self):
         input_url = "https://crawler-test.com"
         input_body = (
-            '<html><body><a href="/blog"><span>Boot.dev</span></a></body></html>'
+            '<html><body><a href="/blog">'
+            "<span>Boot.dev</span></a></body></html>"
         )
         actual = get_urls_from_html(input_body, input_url)
         expected = ["https://crawler-test.com/blog"]
@@ -114,7 +126,10 @@ class TestCrawl(unittest.TestCase):
             </body></html>
         """
         actual = get_urls_from_html(input_body, input_url)
-        expected = ["https://crawler-test.com", "https://crawler-test.com/blog"]
+        expected = [
+            "https://crawler-test.com",
+            "https://crawler-test.com/blog",
+        ]
         self.assertEqual(actual, expected)
 
     def test_get_urls_from_html_no_links(self):
@@ -127,7 +142,8 @@ class TestCrawl(unittest.TestCase):
     def test_get_urls_from_html_relative_with_trailing_slash(self):
         input_url = "https://crawler-test.com/"
         input_body = (
-            '<html><body><a href="/blog"><span>Boot.dev Blog</span></a></body></html>'
+            '<html><body><a href="/blog">'
+            "<span>Boot.dev Blog</span></a></body></html>"
         )
         actual = get_urls_from_html(input_body, input_url)
         expected = ["https://crawler-test.com/blog"]
@@ -136,7 +152,8 @@ class TestCrawl(unittest.TestCase):
     def test_get_urls_from_html_relative_with_leading_slash(self):
         input_url = "https://crawler-test.com"
         input_body = (
-            '<html><body><a href="blog"><span>Boot.dev Blog</span></a></body></html>'
+            '<html><body><a href="blog">'
+            "<span>Boot.dev Blog</span></a></body></html>"
         )
         actual = get_urls_from_html(input_body, input_url)
         expected = ["https://crawler-test.com/blog"]
@@ -144,14 +161,19 @@ class TestCrawl(unittest.TestCase):
 
     def test_get_images_from_html_relative(self):
         input_url = "https://crawler-test.com"
-        input_body = '<html><body><img src="/logo.png" alt="Logo"></body></html>'
+        input_body = (
+            '<html><body><img src="/logo.png" alt="Logo"></body></html>'
+        )
         actual = get_images_from_html(input_body, input_url)
         expected = ["https://crawler-test.com/logo.png"]
         self.assertEqual(actual, expected)
 
     def test_get_images_from_html_absolute(self):
         input_url = "https://crawler-test.com"
-        input_body = '<html><body><img src="https://crawler-test.com/logo.png" alt="Logo"></body></html>'
+        input_body = (
+            '<html><body><img src="https://crawler-test.com/logo.png" '
+            'alt="Logo"></body></html>'
+        )
         actual = get_images_from_html(input_body, input_url)
         expected = ["https://crawler-test.com/logo.png"]
         self.assertEqual(actual, expected)
@@ -278,23 +300,62 @@ class TestCrawl(unittest.TestCase):
         self.assertEqual(actual, expected)
 
     def test_argument_parsing_no_website(self):
-        sys.argv = ["main.py"]
-        with self.assertRaises(SystemExit) as cm:
-            main()
+        with (
+            patch("sys.argv", ["main.py"]),
+            self.assertRaises(SystemExit) as cm,
+        ):
+            asyncio.run(main())
+
         self.assertEqual(cm.exception.code, 1)
 
     def test_argument_parsing_too_many_arguments(self):
-        sys.argv = ["main.py", "https://example.com", "extra_arg"]
-        with self.assertRaises(SystemExit) as cm:
-            main()
+        args = ["main.py", "https://example.com", "2", "20", "extra"]
+
+        with (
+            patch("sys.argv", args),
+            self.assertRaises(SystemExit) as cm,
+        ):
+            asyncio.run(main())
+
         self.assertEqual(cm.exception.code, 1)
 
     def test_argument_parsing_valid_website(self):
-        sys.argv = ["main.py", "https://example.com"]
-        try:
-            main()
-        except SystemExit as e:
-            self.fail(f"main() raised SystemExit unexpectedly with code {e.code}!")
+        args = ["main.py", "https://example.com", "2", "20"]
+
+        with (
+            patch("sys.argv", args),
+            patch("main.crawl_site_async", new_callable=AsyncMock) as mock_crawl,
+            patch("main.write_json_report") as mock_report,
+            self.assertRaises(SystemExit) as cm,
+        ):
+            mock_crawl.return_value = {}
+            asyncio.run(main())
+
+        self.assertEqual(cm.exception.code, 0)
+        mock_crawl.assert_awaited_once_with("https://example.com", 2, 20)
+        mock_report.assert_called_once_with({})
+
+    def test_argument_parsing_invalid_integer(self):
+        args = ["main.py", "https://example.com", "abc", "20"]
+
+        with (
+            patch("sys.argv", args),
+            self.assertRaises(SystemExit) as cm,
+        ):
+            asyncio.run(main())
+
+        self.assertEqual(cm.exception.code, 1)
+
+    def test_argument_parsing_zero_concurrency(self):
+        args = ["main.py", "https://example.com", "0", "20"]
+
+        with (
+            patch("sys.argv", args),
+            self.assertRaises(SystemExit) as cm,
+        ):
+            asyncio.run(main())
+
+        self.assertEqual(cm.exception.code, 1)
 
 
 if __name__ == "__main__":
