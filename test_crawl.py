@@ -1,7 +1,8 @@
 import unittest
 import sys
 from crawl import *
-#from crawl import extract_page_data, get_images_from_html,  normalize_url, get_heading_from_html, get_first_paragraph_from_html, get_urls_from_html
+
+# from crawl import extract_page_data, get_images_from_html,  normalize_url, get_heading_from_html, get_first_paragraph_from_html, get_urls_from_html
 from main import main
 
 
@@ -43,7 +44,9 @@ class TestCrawl(unittest.TestCase):
         self.assertEqual(actual, expected)
 
     def test_get_heading_from_html_multiple_headings(self):
-        input_body = "<html><body><h1>First Heading</h1><h2>Second Heading</h2></body></html>"
+        input_body = (
+            "<html><body><h1>First Heading</h1><h2>Second Heading</h2></body></html>"
+        )
         actual = get_heading_from_html(input_body)
         expected = "First Heading"
         self.assertEqual(actual, expected)
@@ -95,7 +98,9 @@ class TestCrawl(unittest.TestCase):
 
     def test_get_urls_from_html_relative(self):
         input_url = "https://crawler-test.com"
-        input_body = '<html><body><a href="/blog"><span>Boot.dev</span></a></body></html>'
+        input_body = (
+            '<html><body><a href="/blog"><span>Boot.dev</span></a></body></html>'
+        )
         actual = get_urls_from_html(input_body, input_url)
         expected = ["https://crawler-test.com/blog"]
         self.assertEqual(actual, expected)
@@ -121,14 +126,18 @@ class TestCrawl(unittest.TestCase):
 
     def test_get_urls_from_html_relative_with_trailing_slash(self):
         input_url = "https://crawler-test.com/"
-        input_body = '<html><body><a href="/blog"><span>Boot.dev Blog</span></a></body></html>'
+        input_body = (
+            '<html><body><a href="/blog"><span>Boot.dev Blog</span></a></body></html>'
+        )
         actual = get_urls_from_html(input_body, input_url)
         expected = ["https://crawler-test.com/blog"]
         self.assertEqual(actual, expected)
 
     def test_get_urls_from_html_relative_with_leading_slash(self):
         input_url = "https://crawler-test.com"
-        input_body = '<html><body><a href="blog"><span>Boot.dev Blog</span></a></body></html>'
+        input_body = (
+            '<html><body><a href="blog"><span>Boot.dev Blog</span></a></body></html>'
+        )
         actual = get_urls_from_html(input_body, input_url)
         expected = ["https://crawler-test.com/blog"]
         self.assertEqual(actual, expected)
@@ -156,7 +165,10 @@ class TestCrawl(unittest.TestCase):
             </body></html>
         """
         actual = get_images_from_html(input_body, input_url)
-        expected = ["https://crawler-test.com/logo.png", "https://crawler-test.com/banner.png"]
+        expected = [
+            "https://crawler-test.com/logo.png",
+            "https://crawler-test.com/banner.png",
+        ]
         self.assertEqual(actual, expected)
 
     def test_get_images_from_html_no_images(self):
@@ -283,6 +295,7 @@ class TestCrawl(unittest.TestCase):
             main()
         except SystemExit as e:
             self.fail(f"main() raised SystemExit unexpectedly with code {e.code}!")
+
 
 if __name__ == "__main__":
     unittest.main()
